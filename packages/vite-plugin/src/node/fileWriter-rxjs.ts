@@ -37,8 +37,13 @@ const getIifeGlobalName = (fileName: string) => {
   return `crx_${sanitized || 'content_script'}`
 }
 
-const resolveScriptInput = (server: ViteDevServer, id: string) => {
-  if (id.startsWith('/@fs/')) return id.slice('/@fs/'.length)
+export const resolveFileInput = (server: ViteDevServer, id: string) => {
+  if (id.startsWith('/@fs/')) {
+    const fsPath = id.slice('/@fs/'.length)
+    return fsPath.startsWith('/') || /^[A-Za-z]:\//.test(fsPath)
+      ? fsPath
+      : `/${fsPath}`
+  }
   if (id.startsWith('/')) return join(server.config.root, id.slice(1))
   return id
 }
@@ -212,7 +217,7 @@ function prepAsset(
         const target = getOutputPath(server, fileName)
         return {
           target,
-          source: source ?? (await readFile(join(server.config.root, id))),
+          source: source ?? (await readFile(resolveFileInput(server, id))),
           deps: [],
         }
       }),
@@ -298,7 +303,7 @@ async function bundleIife(
   script: CrxDevScriptId,
   fileName: string,
 ) {
-  const input = resolveScriptInput(server, script.id)
+  const input = resolveFileInput(server, script.id)
   const sourcemap =
     server.config.build.sourcemap === 'inline' ? 'inline' : false
 
